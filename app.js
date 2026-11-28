@@ -76,7 +76,7 @@ function choose(p){
      const button=document.createElement('button');
      button.type='button';
      button.className='openModel';
-     button.textContent='Открыть 3D-модель';
+     button.textContent=model.historic?'Открыть архивную 3D-модель':'Открыть 3D-модель';
      button.onclick=()=>openParkModel(p,model);
      d.append(button);
    }else{
@@ -155,11 +155,12 @@ async function openParkModel(place,model){
  const stage=$('parkModelStage');
  const status=stage.querySelector('[role=status]');
  $('parkModelTitle').textContent=place.name;
- $('parkModelNote').textContent=model.aerial
-   ?'Схема по спутниковому снимку. Формы и высоты фигур оценены приблизительно.'
-   :'Приблизительная реконструкция по фотографиям. Размеры и расположение фигур оценены визуально.';
+ const note=$('parkModelNote');
+ if(model.historic) note.textContent='Архивная реконструкция по фотографиям двора. Текущее расположение фигур не подтверждено.';
+ else if(model.aerial) note.textContent='Схема по спутниковому снимку. Формы и высоты фигур оценены приблизительно.';
+ else note.textContent='Приблизительная реконструкция по фотографиям. Размеры и расположение фигур оценены визуально.';
  $('parkModelSource').href=model.source||place.yandex.replace(/\/$/,'/gallery/');
- $('parkModelSource').textContent=model.aerial?'Источник спутникового снимка':'Фото площадки';
+ $('parkModelSource').textContent=model.aerial?'Источник спутникового снимка':model.historic?'Архивные фото':'Фото площадки';
  status.hidden=false;
  status.textContent='Загружаем 3D-модель…';
  modelDialog.showModal();
