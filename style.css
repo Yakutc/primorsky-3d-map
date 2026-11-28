@@ -30,9 +30,11 @@ aside h1{font-size:30px;margin:22px 18px 13px}
 #parkModel h2{margin:0 38px 14px 0;font-size:22px}
 #parkModel form{position:absolute;top:12px;right:12px}
 #parkModel form button{font-size:20px}
-#parkModelStage{position:relative;height:min(52vh,470px);min-height:180px;background:#1b2533;border-radius:11px;overflow:hidden}
+#parkModelStage{position:relative;height:min(56vh,540px);min-height:180px;background:#1b2533;border-radius:11px;overflow:hidden}
 #parkModelStage p{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:15px}
 #parkModelStage p[hidden]{display:none}
-#parkModelControls{display:flex;gap:8px;margin-top:10px}
+#parkModelControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #parkModelControls button{min-width:44px;min-height:40px}
 #detail .modelUnavailable{margin-bottom:0;font-size:13px;color:#aeb1c1}
+
+@media(max-width:760px){#parkModelStage{height:45vh}#parkModelControls button{padding:7px 9px}}

@@ -147,7 +147,10 @@ modelDialog.addEventListener('close',()=>{
  modelViewer=null;
 });
 $('parkModelControls').addEventListener('click',event=>{
- const direction=Number(event.target.closest('[data-rotate]')?.dataset.rotate);
+ const button=event.target.closest('button');
+ const view=button?.dataset.view;
+ const direction=Number(button?.dataset.rotate);
+ if(view) modelViewer?.view(view);
  if(direction) modelViewer?.rotate(direction);
 });
 async function openParkModel(place,model){
@@ -165,7 +168,7 @@ async function openParkModel(place,model){
  status.textContent='Загружаем 3D-модель…';
  modelDialog.showModal();
  try{
-   const {showParkModel}=await import('./park-viewer.js?v=4');
+   const {showParkModel}=await import('./park-viewer.js?v=6');
    if(session!==modelSession) return;
    modelViewer=showParkModel(stage,model);
    status.hidden=true;
