@@ -34,7 +34,7 @@ function mapImage(key) {
   if (cityTiles.has(key)) return cityTiles.get(key);
   const image = new Image();
   image.onload = draw;
-  image.src = 'https://basemaps.cartocdn.com/dark_all/' + key + '.png';
+  image.src = 'https://tile.openstreetmap.org/' + key + '.png';
   boundedSet(cityTiles, key, image, 160);
   return image;
 }
@@ -64,6 +64,7 @@ function paintCityMap(bounds) {
     const sw = at(...xy([tileLon(x, n), tileLat(y + 1, n)]));
     ctx.save();
     ctx.transform(ne[0] - nw[0], ne[1] - nw[1], sw[0] - nw[0], sw[1] - nw[1], ...nw);
+    ctx.filter = 'invert(1) hue-rotate(180deg) saturate(.65) brightness(.82)';
     ctx.drawImage(source, sx, sy, size, size, 0, 0, 1.001, 1.001);
     ctx.restore();
     covered = true;
