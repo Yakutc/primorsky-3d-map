@@ -1,133 +1,135 @@
 'use strict';
 
-// The Canvas scene projects every layer through the same local coordinate system.
-const cityBounds = [[29.40, 60.26], [30.76, 59.64]];
-const mercatorX = (lon, n) => (lon + 180) / 360 * n;
-const mercatorY = (lat, n) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
-const tileLon = (x, n) => x / n * 360 - 180;
-const tileLat = (y, n) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-const cityTiles = new Map();
+const centerView = { center: [30.310, 59.942], zoom: 14.45, pitch: 61, bearing: -26 };
+const lakhtaView = { center: [30.17889, 59.988], zoom: 14.65, pitch: 61, bearing: 25 };
+const cityBounds = [[29.49, 59.665], [30.73, 60.235]];
+const styleUrl = 'https://tiles.openfreemap.org/styles/dark';
+const lakhtaLocation = { type: 'Point', coordinates: [30.17889, 59.98667] };
+const mapColors = { arch: '#d7bdff', park: '#91e4b2', skate: '#ffad78' };
 
-function viewTiles(z, bounds) {
-  const n = 2 ** z;
-  const [[west, north], [east, south]] = bounds;
-  const limitLat = lat => clamp(lat, -85.0511, 85.0511);
-  const left = Math.max(0, Math.floor(mercatorX(west, n)));
-  const right = Math.min(n - 1, Math.floor(mercatorX(east, n)));
-  const top = Math.max(0, Math.floor(mercatorY(limitLat(north), n)));
-  const bottom = Math.min(n - 1, Math.floor(mercatorY(limitLat(south), n)));
-  const tiles = [];
-  for (let y = top; y <= bottom; y++) {
-    for (let x = left; x <= right; x++) {
-      tiles.push({ x, y, z, n, key: z + '/' + x + '/' + y });
+function towerGeometry() {
+  const [lon, lat] = lakhtaLocation.coordinates;
+  const profile = [[0, 33], [75, 39], [224, 32], [340, 19], [412, 9], [462, .35]];
+  const features = [];
+  for (let section = 1; section < profile.length; section++) {
+    const [low, bottom] = profile[section - 1];
+    const [high, top] = profile[section];
+    const tiers = Math.ceil((high - low) / 8);
+    for (let i = 0; i < tiers; i++) {
+      const height = low + (high - low) * (i + 1) / tiers;
+      const base = low + (high - low) * i / tiers;
+      const radius = bottom + (top - bottom) * (i + .5) / tiers;
+      const ring = Array.from({ length: 10 }, (_, side) => {
+        const angle = side * Math.PI / 5 + base / 462 * .75;
+        const extent = radius * (side % 2 ? .84 : 1);
+        return [lon + Math.cos(angle) * extent / 55790, lat + Math.sin(angle) * extent / 111320];
+      });
+      ring.push(ring[0]);
+      features.push({
+        type: 'Feature',
+        properties: { base, height },
+        geometry: { type: 'Polygon', coordinates: [ring] }
+      });
     }
   }
-  return tiles;
+  return { type: 'FeatureCollection', features };
 }
 
-function boundedSet(cache, key, value, maxSize) {
-  cache.set(key, value);
-  if (cache.size > maxSize) cache.delete(cache.keys().next().value);
+function placeFeatures(places, selected) {
+  return {
+    type: 'FeatureCollection',
+    features: places.map(place => ({
+      type: 'Feature',
+      properties: { id: place.id, cat: place.cat, selected: place === selected },
+      geometry: { type: 'Point', coordinates: [place.lon, place.lat] }
+    }))
+  };
 }
 
-function mapImage(key) {
-  if (cityTiles.has(key)) return cityTiles.get(key);
-  const image = new Image();
-  image.onload = draw;
-  image.src = 'https://tile.openstreetmap.org/' + key + '.png';
-  boundedSet(cityTiles, key, image, 160);
-  return image;
-}
-
-function paintCityMap(bounds) {
-  const z = clamp(Math.round(Math.log2(s * 20037508 / 256)), 5, 16);
-  const tiles = viewTiles(z, bounds);
-  let covered = false;
-  for (const { x, y, n, key } of tiles) {
-    const image = mapImage(key);
-    let source = image, sx = 0, sy = 0, size = 256;
-    if (!image.naturalWidth && z > 5) {
-      for (let shift = 1; shift <= z - 5; shift++) {
-        const div = 2 ** shift;
-        const parent = cityTiles.get((z - shift) + '/' + Math.floor(x / div) + '/' + Math.floor(y / div));
-        if (!parent?.naturalWidth) continue;
-        source = parent;
-        size = 256 / div;
-        sx = (x % div) * size;
-        sy = (y % div) * size;
-        break;
-      }
+function addCityLayers(map, places, selected) {
+  const height = ['to-number', ['get', 'render_height'], 10];
+  const base = ['to-number', ['get', 'render_min_height'], 0];
+  map.setPaintProperty('background', 'background-color', '#161925');
+  map.setPaintProperty('water', 'fill-color', '#1b344b');
+  map.setPaintProperty('waterway', 'line-color', '#254761');
+  map.setPaintProperty('landuse_park', 'fill-color', '#263c37');
+  map.setPaintProperty('landcover_wood', 'fill-color', '#22352f');
+  map.addLayer({
+    id: 'city-buildings',
+    type: 'fill-extrusion',
+    source: 'openmaptiles',
+    'source-layer': 'building',
+    minzoom: 13.4,
+    filter: ['any', ['<', height, 100], ['>=', ['distance', lakhtaLocation], 180]],
+    paint: {
+      'fill-extrusion-color': ['interpolate', ['linear'], height, 0, '#555d75', 28, '#8189a3', 100, '#aba5c6'],
+      'fill-extrusion-base': base,
+      'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13.4, base, 14.45, height]
     }
-    if (!source.naturalWidth) continue;
-    const nw = at(...xy([tileLon(x, n), tileLat(y, n)]));
-    const ne = at(...xy([tileLon(x + 1, n), tileLat(y, n)]));
-    const sw = at(...xy([tileLon(x, n), tileLat(y + 1, n)]));
-    ctx.save();
-    ctx.transform(ne[0] - nw[0], ne[1] - nw[1], sw[0] - nw[0], sw[1] - nw[1], ...nw);
-    ctx.filter = 'invert(1) hue-rotate(180deg) saturate(.65) brightness(.82)';
-    ctx.drawImage(source, sx, sy, size, size, 0, 0, 1.001, 1.001);
-    ctx.restore();
-    covered = true;
-  }
-  return covered;
-}
-
-const buildingTiles = new Map();
-let buildingSource;
-
-function loadBuildingSource() {
-  if (!buildingSource) {
-    buildingSource = Promise.all([
-      fetch('https://tiles.openfreemap.org/planet').then(response => {
-        if (!response.ok) throw new Error('OpenFreeMap TileJSON unavailable');
-        return response.json();
-      }),
-      import('https://esm.sh/@mapbox/vector-tile@2.0.4'),
-      import('https://esm.sh/pbf@4.0.1')
-    ]);
-  }
-  return buildingSource;
-}
-
-function requestBuildings(tile) {
-  const { x, y, z, key } = tile;
-  boundedSet(buildingTiles, key, [], 72);
-  loadBuildingSource().then(async ([config, { VectorTile }, { default: Pbf }]) => {
-    const url = config.tiles[0].replace('{z}', z).replace('{x}', x).replace('{y}', y);
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('OpenFreeMap tile unavailable');
-    const layer = new VectorTile(new Pbf(await response.arrayBuffer())).layers.building;
-    const buildings = [];
-    for (let i = 0; i < (layer?.length || 0); i++) {
-      const feature = layer.feature(i);
-      const { geometry } = feature.toGeoJSON(x, y, z);
-      const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-      for (const [points] of polygons) {
-        if (points?.length > 3) buildings.push(prep({ points, h: feature.properties.render_height }));
-      }
+  });
+  map.addSource('lakhta', { type: 'geojson', data: towerGeometry() });
+  map.addLayer({
+    id: 'lakhta-tower',
+    type: 'fill-extrusion',
+    source: 'lakhta',
+    minzoom: 12.5,
+    paint: {
+      'fill-extrusion-base': ['get', 'base'],
+      'fill-extrusion-height': ['get', 'height'],
+      'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'height'], 0, '#666caa', 200, '#8c99d5', 462, '#dfd6ff']
     }
-    if (buildingTiles.has(key)) buildingTiles.set(key, buildings);
-    draw();
-  }).catch(() => {
-    // The raster basemap and the original offline geometry stay available.
+  });
+  map.addSource('places', { type: 'geojson', data: placeFeatures(places, selected) });
+  map.addLayer({
+    id: 'place-pins',
+    type: 'circle',
+    source: 'places',
+    paint: {
+      'circle-color': ['match', ['get', 'cat'], 'skate', mapColors.skate, 'park', mapColors.park, mapColors.arch],
+      'circle-radius': ['case', ['get', 'selected'], 9, 5],
+      'circle-stroke-color': '#191b2a',
+      'circle-stroke-width': 2,
+      'circle-pitch-alignment': 'viewport'
+    }
   });
 }
 
-function cityBuildings(bounds) {
-  if (s < .12) return [];
-  const tiles = viewTiles(14, bounds);
-  if (tiles.length > 30) return [];
-  const result = [];
-  for (const tile of tiles) {
-    if (!buildingTiles.has(tile.key)) requestBuildings(tile);
-    for (const building of buildingTiles.get(tile.key)) {
-      if (visible(building)) result.push(building);
-    }
+function createCityMap(onReady, onPick) {
+  const status = document.getElementById('mapStatus');
+  let map;
+  try {
+    map = new maplibregl.Map({
+      container: 'scene',
+      style: styleUrl,
+      ...centerView,
+      minZoom: 8,
+      maxZoom: 19,
+      maxPitch: 75,
+      renderWorldCopies: false,
+      attributionControl: false
+    });
+  } catch {
+    status.textContent = 'Для 3D-карты нужен браузер с поддержкой WebGL.';
+    return null;
   }
-  return result;
-}
-
-function buildingKey(x, y) {
-  return '14/' + Math.floor(mercatorX(origin[0] + x / 55790, 16384)) +
-    '/' + Math.floor(mercatorY(origin[1] - y / 111320, 16384));
+  map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+  map.on('load', () => {
+    onReady(map);
+    status.hidden = true;
+    map.on('click', 'place-pins', event => {
+      const feature = event.features?.[0];
+      if (feature) onPick(Number(feature.properties.id));
+    });
+    map.on('click', 'lakhta-tower', event => {
+      if (!map.queryRenderedFeatures(event.point, { layers: ['place-pins'] }).length) onPick(0);
+    });
+    for (const layer of ['place-pins', 'lakhta-tower']) {
+      map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
+    }
+  });
+  map.on('error', () => {
+    if (!status.hidden) status.textContent = 'Загружаем геоданные. Если карта не появится, обновите страницу.';
+  });
+  return map;
 }

@@ -9,3 +9,19 @@
 #detail .links{display:flex;flex-wrap:wrap;gap:8px 16px}
 dialog a,.credits a{color:#c8b7ff}
 @media(max-width:760px){.credits{gap:7px}.credits a{font-size:11px}aside.closed{width:157px}}
+#scene{position:absolute;inset:0;background:#151925}
+#mapStatus{position:absolute;top:25%;left:50%;transform:translateX(-50%);background:#181b28ec;border:1px solid #444653;border-radius:12px;padding:12px 16px;max-width:min(420px,80%);text-align:center;pointer-events:none}
+#mapStatus[hidden]{display:none}
+#scene .maplibregl-ctrl-bottom-right{bottom:48px;right:12px}
+#scene .maplibregl-ctrl-scale{background:#181b28d9;color:#eeeaf9;border-color:#bfc0cf}
+aside{width:288px}
+aside h1{font-size:30px;margin:22px 18px 13px}
+.viewLinks{display:flex;flex-wrap:wrap;gap:6px;margin:0 18px 17px}
+.viewLinks button{padding:7px 9px;border:1px solid #5e5576;border-radius:8px;background:#302a42;color:#e5d8ff;font-size:13px}
+.viewLinks button:hover{background:#463959}
+@media(max-width:760px){
+ aside{width:min(288px,75vw)}
+ aside h1{font-size:24px;margin-top:12px}
+ #scene .maplibregl-ctrl-bottom-right{bottom:60px;right:0}
+ #detail{bottom:85px}
+}
