@@ -25,3 +25,14 @@ aside h1{font-size:30px;margin:22px 18px 13px}
  #scene .maplibregl-ctrl-bottom-right{bottom:60px;right:0}
  #detail{bottom:85px}
 }
+#detail .openModel{position:static;display:block;margin-top:14px;padding:9px 12px;background:#ffd0a7;color:#292032;border-radius:8px;font-size:14px;font-weight:650}
+#parkModel{width:min(850px,calc(100% - 24px));max-width:none;padding:20px;background:#181b28}
+#parkModel h2{margin:0 38px 14px 0;font-size:22px}
+#parkModel form{position:absolute;top:12px;right:12px}
+#parkModel form button{font-size:20px}
+#parkModelStage{position:relative;height:min(52vh,470px);min-height:180px;background:#1b2533;border-radius:11px;overflow:hidden}
+#parkModelStage p{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:15px}
+#parkModelStage p[hidden]{display:none}
+#parkModelControls{display:flex;gap:8px;margin-top:10px}
+#parkModelControls button{min-width:44px;min-height:40px}
+#detail .modelUnavailable{margin-bottom:0;font-size:13px;color:#aeb1c1}

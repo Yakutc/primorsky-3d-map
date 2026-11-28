@@ -70,6 +70,22 @@ function choose(p){
    link.href=url;link.target='_blank';link.rel='noopener';link.textContent=label;
    links.append(link);
  }
+ if(p.cat==='skate'){
+   const model=window.PARK_MODELS[p.yandex?.match(/org\/(\d+)/)?.[1]];
+   if(model){
+     const button=document.createElement('button');
+     button.type='button';
+     button.className='openModel';
+     button.textContent='Открыть 3D-модель';
+     button.onclick=()=>openParkModel(p,model);
+     d.append(button);
+   }else{
+     const unavailable=document.createElement('p');
+     unavailable.className='modelUnavailable';
+     unavailable.textContent='Для 3D-модели пока не найдено достаточно снимков.';
+     d.append(unavailable);
+   }
+ }
  list();draw();
 }
 $('search').addEventListener('input',()=>{closeCard();list();draw()});
@@ -121,3 +137,38 @@ if(map){
  window.addEventListener('resize',()=>map.jumpTo({padding:padding()}));
 }
 list();
+
+const modelDialog=$('parkModel');
+let modelSession=0;
+let modelViewer;
+modelDialog.addEventListener('close',()=>{
+ modelSession++;
+ modelViewer?.dispose();
+ modelViewer=null;
+});
+$('parkModelControls').addEventListener('click',event=>{
+ const direction=Number(event.target.closest('[data-rotate]')?.dataset.rotate);
+ if(direction) modelViewer?.rotate(direction);
+});
+async function openParkModel(place,model){
+ const session=++modelSession;
+ const stage=$('parkModelStage');
+ const status=stage.querySelector('[role=status]');
+ $('parkModelTitle').textContent=place.name;
+ $('parkModelNote').textContent=model.aerial
+   ?'Схема по спутниковому снимку. Формы и высоты фигур оценены приблизительно.'
+   :'Приблизительная реконструкция по фотографиям. Размеры и расположение фигур оценены визуально.';
+ $('parkModelSource').href=model.source||place.yandex.replace(/\/$/,'/gallery/');
+ $('parkModelSource').textContent=model.aerial?'Источник спутникового снимка':'Фото площадки';
+ status.hidden=false;
+ status.textContent='Загружаем 3D-модель…';
+ modelDialog.showModal();
+ try{
+   const {showParkModel}=await import('./park-viewer.js?v=4');
+   if(session!==modelSession) return;
+   modelViewer=showParkModel(stage,model);
+   status.hidden=true;
+ }catch{
+   if(session===modelSession) status.textContent='Не удалось открыть 3D-модель. Фотографии доступны по ссылке ниже.';
+ }
+}

@@ -84,9 +84,11 @@ function addCityLayers(map, places, selected) {
     id: 'place-pins',
     type: 'circle',
     source: 'places',
+    layout: { 'circle-sort-key': ['case', ['get', 'selected'], 2, ['==', ['get', 'cat'], 'skate'], 1, 0] },
     paint: {
       'circle-color': ['match', ['get', 'cat'], 'skate', mapColors.skate, 'park', mapColors.park, mapColors.arch],
-      'circle-radius': ['case', ['get', 'selected'], 9, 5],
+      'circle-radius': ['case', ['get', 'selected'], 11, ['==', ['get', 'cat'], 'skate'], 8, 5],
+      'circle-pitch-scale': 'viewport',
       'circle-stroke-color': '#191b2a',
       'circle-stroke-width': 2,
       'circle-pitch-alignment': 'viewport'
@@ -116,17 +118,29 @@ function createCityMap(onReady, onPick) {
   map.on('load', () => {
     onReady(map);
     status.hidden = true;
-    map.on('click', 'place-pins', event => {
-      const feature = event.features?.[0];
+    const nearbyPin = point => {
+      const radius = 24;
+      const box = [[point.x - radius, point.y - radius], [point.x + radius, point.y + radius]];
+      let closest, distance = radius;
+      for (const feature of map.queryRenderedFeatures(box, { layers: ['place-pins'] })) {
+        const projected = map.project(feature.geometry.coordinates);
+        const offset = projected.dist(point);
+        if (offset <= distance) {
+          closest = feature;
+          distance = offset;
+        }
+      }
+      return closest;
+    };
+    map.on('click', event => {
+      const feature = nearbyPin(event.point);
       if (feature) onPick(Number(feature.properties.id));
+      else if (map.queryRenderedFeatures(event.point, { layers: ['lakhta-tower'] }).length) onPick(0);
     });
-    map.on('click', 'lakhta-tower', event => {
-      if (!map.queryRenderedFeatures(event.point, { layers: ['place-pins'] }).length) onPick(0);
+    map.on('mousemove', event => {
+      const active = nearbyPin(event.point) || map.queryRenderedFeatures(event.point, { layers: ['lakhta-tower'] }).length;
+      map.getCanvas().style.cursor = active ? 'pointer' : '';
     });
-    for (const layer of ['place-pins', 'lakhta-tower']) {
-      map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
-      map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
-    }
   });
   map.on('error', () => {
     if (!status.hidden) status.textContent = 'Загружаем геоданные. Если карта не появится, обновите страницу.';
